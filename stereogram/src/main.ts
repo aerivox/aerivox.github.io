@@ -1,7 +1,7 @@
 // The page: the subject, the pattern and the viewing chosen in the panel,
 // and the stereogram on the stage.
 
-import { cushion, relief, type DepthMap } from "./depth";
+import { crop, cushion, relief, type DepthMap } from "./depth";
 import { BLUES, paint, shed, type Spark } from "./fireball";
 import { PALETTES, STYLES, tile, type Picture, type Style } from "./patterns";
 import { SHAPES, shapeDepth } from "./shapes";
@@ -489,26 +489,8 @@ async function makeText() {
   const map = cushion(rgba, c.width, c.height, emoji ? px * 0.16 : 1, emoji ? 0.14 : 0, emoji ? 0.3 : 0.4);
   if (!emoji) for (let i = 0; i < map.depth.length; i++) map.depth[i] = map.depth[i] && 0.4;
   // The margin around the glyphs stays out of the fit.
-  textMap = trim(map);
+  textMap = crop(map);
   render();
-}
-function trim(m: DepthMap): DepthMap {
-  let x0 = m.w, y0 = m.h, x1 = 0, y1 = 0;
-  for (let y = 0; y < m.h; y++)
-    for (let x = 0; x < m.w; x++)
-      if (m.depth[y * m.w + x]) {
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
-      }
-  if (x1 < x0) return m;
-  // A margin of 6% keeps the feather of the fit off the glyphs.
-  const pad = Math.ceil(Math.max(x1 - x0, y1 - y0) * 0.06);
-  const w = x1 - x0 + 1 + pad * 2, h = y1 - y0 + 1 + pad * 2;
-  const depth = new Float32Array(w * h);
-  for (let y = y0; y <= y1; y++) depth.set(m.depth.subarray(y * m.w + x0, y * m.w + x1 + 1), (y - y0 + pad) * w + pad);
-  return { w, h, depth };
 }
 let typing = 0;
 text.addEventListener("input", () => {

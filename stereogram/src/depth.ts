@@ -118,15 +118,57 @@ function otsu(v: Float32Array): number {
   return (at + 0.5) / 256;
 }
 
-// The relative inverse depth of a model, larger where nearer, as depths from
-// 0 to 1 between its 1st and 99th percentiles. With subject, the nearer side
-// of the threshold of Otsu stands on a flat ground at 0.
-export function relief(raw: Float32Array, w: number, h: number, subject: boolean): DepthMap {
-  const sorted = Float32Array.from(raw).sort();
+// The depth of the ground in each row: the median of the left and right
+// borders, smoothed down the rows. A floor that runs to the camera fills
+// the borders of its rows; a subject that stands on it does not.
+function ground(raw: Float32Array, w: number, h: number): Float32Array {
+  const side = Math.max(1, Math.round(w * 0.08));
+  const row = new Float32Array(h);
+  const cells = new Float32Array(side * 2);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < side; x++) {
+      cells[x] = raw[y * w + x];
+      cells[side + x] = raw[y * w + w - 1 - x];
+    }
+    row[y] = cells.sort()[side];
+  }
+  const r = Math.max(1, Math.round(h * 0.02));
+  const out = new Float32Array(h);
+  for (let y = 0; y < h; y++) {
+    let sum = 0, n = 0;
+    for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++, n++) sum += row[k];
+    out[y] = sum / n;
+  }
+  return out;
+}
+
+// Depths from 0 to 1 between the 1st and 99th percentiles of v.
+function normal(v: Float32Array): Float32Array {
+  const sorted = Float32Array.from(v).sort();
   const lo = sorted[Math.floor(sorted.length * 0.01)], hi = sorted[Math.floor(sorted.length * 0.99)];
-  const depth = new Float32Array(raw.length);
-  for (let i = 0; i < raw.length; i++) depth[i] = Math.min(Math.max((raw[i] - lo) / (hi - lo || 1), 0), 1);
+  const out = new Float32Array(v.length);
+  for (let i = 0; i < v.length; i++) out[i] = Math.min(Math.max((v[i] - lo) / (hi - lo || 1), 0), 1);
+  return out;
+}
+
+const share = (v: Float32Array, t: number) => v.reduce((n, d) => n + (d > t ? 1 : 0), 0) / v.length;
+
+// The relative inverse depth of a model, larger where nearer, as depths from
+// 0 to 1. With subject, the nearer side of the threshold of Otsu stands on a
+// flat ground at 0, after the ground of each row is taken away: a floor that
+// comes nearer than the subject stays out. When that leaves less than a
+// quarter of the plain cut, the subject fills the borders, and the plain cut
+// stays.
+export function relief(raw: Float32Array, w: number, h: number, subject: boolean): DepthMap {
+  let depth = normal(raw);
   if (subject) {
+    const base = ground(raw, w, h);
+    const lifted = new Float32Array(raw.length);
+    for (let i = 0; i < raw.length; i++) lifted[i] = raw[i] - base[Math.floor(i / w)];
+    const above = normal(lifted);
+    const plain = share(depth, otsu(depth));
+    const cut = share(above, otsu(above));
+    if (cut >= plain * 0.25 && cut > 0.02) depth = above;
     const t = otsu(depth);
     const edge = 0.04;
     for (let i = 0; i < depth.length; i++) {
@@ -134,6 +176,27 @@ export function relief(raw: Float32Array, w: number, h: number, subject: boolean
       const s = Math.min(Math.max((d - t + edge) / (2 * edge), 0), 1);
       depth[i] = s * s * (3 - 2 * s) * (0.3 + 0.7 * Math.max(d - t, 0) / (1 - t));
     }
+    return crop({ w, h, depth });
   }
+  return { w, h, depth };
+}
+
+// The map cut to its raised part with a margin of 6%, so that the subject
+// fills the frame and the feather of the fit falls on the ground.
+export function crop(m: DepthMap): DepthMap {
+  let x0 = m.w, y0 = m.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < m.h; y++)
+    for (let x = 0; x < m.w; x++)
+      if (m.depth[y * m.w + x] > 0.01) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < x0) return m;
+  const pad = Math.ceil(Math.max(x1 - x0, y1 - y0) * 0.06);
+  const w = x1 - x0 + 1 + pad * 2, h = y1 - y0 + 1 + pad * 2;
+  const depth = new Float32Array(w * h);
+  for (let y = y0; y <= y1; y++) depth.set(m.depth.subarray(y * m.w + x0, y * m.w + x1 + 1), (y - y0 + pad) * w + pad);
   return { w, h, depth };
 }
