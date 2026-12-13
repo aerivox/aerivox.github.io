@@ -260,14 +260,12 @@ const play = (el: HTMLElement, cls: string) => {
   void el.offsetWidth;
   el.classList.add(cls);
 };
-// A playing card of a random suit and rank, thrown up from the bottom edge
+// A playing card of a random suit, thrown up from the bottom edge
 // at a random angle, spinning.
 const SUITS = ["♠", "♥", "♦", "♣"];
-const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 const throwCard = () => {
   const suit = SUITS[Math.floor(Math.random() * 4)];
-  card.querySelector("b")!.innerHTML = `${RANKS[Math.floor(Math.random() * 13)]}<br>${suit}`;
-  card.querySelector("i")!.textContent = suit;
+  card.textContent = suit;
   const x = 15 + Math.random() * 60;
   const tilt = (Math.random() - 0.5) * 70;
   const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540);

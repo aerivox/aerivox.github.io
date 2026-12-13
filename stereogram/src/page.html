@@ -12,6 +12,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fbf8f4,#141012);--ink:light-dark(#1c1416,#f6efe9);--sub:light-dark(#6d6265,#a7999c);--line:light-dark(#e6ddd6,#2b2225);--well:light-dark(#f1ebe5,#1d1719);--red:#e0262f;--spring:cubic-bezier(.3,1.35,.5,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{touch-action:manipulation}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 "Chakra Petch",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,textarea{font:inherit;color:inherit}
@@ -32,10 +33,8 @@ button:focus:not(:focus-visible){outline:none}
 #stage::after{content:"";position:absolute;inset:0;background:var(--photo) center/cover;opacity:0;pointer-events:none;transition:opacity .3s}
 #stage.busy::after{opacity:1;animation:scan 1.4s ease-in-out infinite}
 @keyframes scan{0%,100%{filter:grayscale(1) brightness(.75)}50%{filter:grayscale(.2) brightness(1)}}
-#card{position:absolute;left:var(--x,45%);top:100%;width:max(13%,44px);aspect-ratio:5/7;border-radius:8%;background:#fbf8f4;box-shadow:0 0 0 1px #0002;color:var(--suit,#1c1416);font:800 14cqmin/1 Rubik,sans-serif;opacity:0;pointer-events:none}
-#card b{position:absolute;left:9%;top:7%;font-size:.42em;line-height:.9;text-align:center}
-#card i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal}
-#card.fly{animation:fly 1.4s cubic-bezier(.3,.55,.45,1) forwards}
+#card{position:absolute;left:var(--x,45%);top:100%;width:11%;aspect-ratio:5/7;border-radius:8%;background:#fbf8f4;box-shadow:0 6px 18px #0005;display:grid;place-items:center;color:var(--suit,#1c1416);font:800 7cqw/1 Rubik,sans-serif;opacity:0;pointer-events:none}
+#card.fly{animation:fly .9s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes fly{0%{opacity:1;transform:translate(0,0) rotate(var(--a0))}85%{opacity:1}100%{opacity:0;transform:translate(var(--dx),calc(-100cqh - 160%)) rotate(var(--a1))}}
 #bang{position:absolute;left:50%;top:18%;color:var(--red);font:800 min(14vw,120px)/1 Rubik,sans-serif;transform:translate(-50%,0) scale(0);pointer-events:none;text-shadow:0 0 0 #fff,0 4px 0 #0004}
 #bang.pop{animation:pop .9s var(--spring) forwards}
@@ -119,7 +118,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
       <img id="a" alt=""><img id="b" alt="">
       <canvas id="live"></canvas>
       <img id="peek" alt="">
-      <div id="card"><b></b><i></i></div>
+      <div id="card"></div>
       <div id="bang">!</div>
       <div id="ball"></div>
     </figure>
