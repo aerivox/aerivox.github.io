@@ -79,12 +79,11 @@ function distance(inside: Uint8Array, w: number, h: number): Float32Array {
 // A silhouette inflated into a cushion: its edge at depth low, a round
 // profile of radius r pixels, flat at 1 inside. relief adds the lightness of
 // the picture inside the silhouette, so that the eyes of an emoji stand out.
-export function cushion(rgba: Uint8ClampedArray, w: number, h: number, r: number, relief: number): DepthMap {
+export function cushion(rgba: Uint8ClampedArray, w: number, h: number, r: number, relief: number, low: number): DepthMap {
   const inside = new Uint8Array(w * h);
   for (let i = 0; i < inside.length; i++) inside[i] = rgba[i * 4 + 3] > 127 ? 1 : 0;
   const d2 = distance(inside, w, h);
   const depth = new Float32Array(w * h);
-  const low = 0.3;
   for (let i = 0; i < depth.length; i++) {
     if (!inside[i]) continue;
     const t = Math.min(Math.sqrt(d2[i]) / r, 1);

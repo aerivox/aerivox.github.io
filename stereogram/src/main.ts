@@ -349,16 +349,24 @@ let path: [number, number, number][] = [];
 stage.addEventListener("pointerdown", (e) => (path = [[e.clientX, e.clientY, e.timeStamp]]));
 stage.addEventListener("pointermove", (e) => path.length && path.push([e.clientX, e.clientY, e.timeStamp]));
 stage.addEventListener("pointerup", () => {
-  // The arc goes down first, then turns forward, within 700 ms: its first
-  // third moves mostly down and its last third mostly right.
+  // The arc goes down to its corner, the point furthest down and back, then
+  // forward, within 1.2 s: down more than across before the corner, and
+  // across more than up or down after it. A shape turned by the arc turns
+  // back.
   const p = path;
   path = [];
-  if (p.length < 6 || p[p.length - 1][2] - p[0][2] > 700) return;
-  const k = Math.floor(p.length / 3);
-  const [a, b, c] = [p[0], p[k], p[p.length - 1]];
-  const d = p[p.length - 1 - k];
-  const span = Math.max(stage.clientWidth, 1) * 0.08;
-  if (b[1] - a[1] > span && Math.abs(b[0] - a[0]) < b[1] - a[1] && c[0] - d[0] > span && Math.abs(c[1] - d[1]) < c[0] - d[0]) fire();
+  if (p.length < 4 || p[p.length - 1][2] - p[0][2] > 1200) return;
+  const low = p.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m));
+  const [a, c] = [p[0], p[p.length - 1]];
+  const span = Math.max(stage.clientWidth, 1) * 0.06;
+  const down = low[1] - a[1], forward = c[0] - low[0];
+  if (down > span && Math.abs(low[0] - a[0]) < down * 1.5 && forward > span && Math.abs(c[1] - low[1]) < forward) {
+    if (s.mode === "forma") {
+      [s.yaw, s.pitch] = [from[2], from[3]];
+      render();
+    }
+    fire();
+  }
 });
 
 // Up up down down left right left right B A.
@@ -428,7 +436,11 @@ async function makeText() {
   g.textAlign = "center";
   g.textBaseline = "middle";
   lines.forEach((l, i) => g.fillText(l, c.width / 2, pad + lh * (i + 0.5)));
-  const map = cushion(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, px * 0.16, 0.14);
+  // Letters read best as a flat plateau with a sharp edge; an emoji is
+  // rounder, with its own lights and darks in relief.
+  const emoji = /\p{Extended_Pictographic}/u.test(s.text);
+  const rgba = g.getImageData(0, 0, c.width, c.height).data;
+  const map = emoji ? cushion(rgba, c.width, c.height, px * 0.16, 0.14, 0.3) : cushion(rgba, c.width, c.height, px * 0.05, 0, 0.7);
   // The margin around the glyphs stays out of the fit.
   textMap = trim(map);
   render();
