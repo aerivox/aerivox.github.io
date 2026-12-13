@@ -624,7 +624,7 @@ segmented("sizes", () => s.size, (v) => {
 const dice = $("dice");
 dice.onclick = () => {
   s.seed = (Math.random() * 2 ** 31) | 0;
-  dice.animate([{ transform: "rotate(0)" }, { transform: "rotate(1turn)" }], { duration: 520, easing: "cubic-bezier(.3,1.4,.5,1)" });
+  dice.firstElementChild!.animate([{ transform: "rotate(0)" }, { transform: "rotate(1turn)" }], { duration: 520, easing: "cubic-bezier(.3,1.4,.5,1)" });
   refreshStyles();
   render();
 };

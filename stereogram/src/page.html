@@ -17,6 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 "Chakra Pe
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button:focus:not(:focus-visible){outline:none}
 /* The image sits in a band of fixed height (svh does not change when the
    browser bars show or hide), so it never moves or resizes on scroll. */
 .view{--h:54svh;position:sticky;top:0;z-index:2;height:var(--h);display:grid;place-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:var(--well);box-shadow:0 1px 0 var(--line)}
