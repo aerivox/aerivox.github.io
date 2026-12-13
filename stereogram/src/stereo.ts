@@ -90,6 +90,11 @@ export function stereogram(depth: Float32Array, width: number, height: number, t
     }
     const tileRow = y * o.period * 3;
     for (let x = wide - 1; x >= 0; x--) at[x] = same[x] !== x ? at[same[x]] : x === wide - 1 ? x % P : (at[x + 1] - 1 + P) % P;
+    // Each row shifts its texture so that the middle column matches the
+    // rows around it: the drift that a raised region causes splits between
+    // the two sides, and its seam is half as wide.
+    const mid = wide >> 1, shift = (mid % P) - at[mid] + P;
+    for (let x = 0; x < wide; x++) at[x] = (at[x] + shift) % P;
     for (let x = 0; x < width; x++) {
       let r = 0, g = 0, bl = 0;
       for (let i = 0; i < k; i++) {
