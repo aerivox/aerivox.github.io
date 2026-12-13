@@ -34,6 +34,12 @@ export function stereogram(depth: Float32Array, width: number, height: number, t
   const P = o.period * k;
   const sep = (z: number) => Math.round(((1 - mu * z) * E) / (2 - mu * z));
   const step = 2 / (mu * E);
+  // A surface can hide a point only within reach columns of it, where the line
+  // of sight is still below the near plane; near is the nearest depth within
+  // reach of each column, by a sliding maximum.
+  const reach = Math.ceil(1 / ((2 - mu) * step)) + 1;
+  const near = new Float32Array(wide);
+  const deque = new Int32Array(wide);
 
   for (let y = 0; y < height; y++) {
     const row = y * width;
@@ -45,6 +51,15 @@ export function stereogram(depth: Float32Array, width: number, height: number, t
       Z[x] = o.cross ? 1 - z : z;
       same[x] = x;
     }
+    let head = 0, tail = 0;
+    for (let x = 0, add = 0; x < wide; x++) {
+      for (; add < wide && add <= x + reach; add++) {
+        while (tail > head && Z[deque[tail - 1]] <= Z[add]) tail--;
+        deque[tail++] = add;
+      }
+      while (deque[head] < x - reach) head++;
+      near[x] = Z[deque[head]];
+    }
     for (let x = 0; x < wide; x++) {
       const z = Z[x];
       const s = sep(z);
@@ -55,7 +70,7 @@ export function stereogram(depth: Float32Array, width: number, height: number, t
       // the point, at the column x - t or x + t, is nearer than the line of
       // sight there.
       let visible = true;
-      for (let t = 1; ; t++) {
+      for (let t = 1; near[x] > z; t++) {
         const zt = z + (2 - mu * z) * t * step;
         if (zt >= 1 || x - t < 0 || x + t >= wide) break;
         if (Z[x - t] >= zt || Z[x + t] >= zt) {

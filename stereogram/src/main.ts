@@ -2,6 +2,7 @@
 // and the stereogram on the stage.
 
 import { cushion, relief, type DepthMap } from "./depth";
+import { BLUES, paint, shed, type Spark } from "./fireball";
 import { PALETTES, STYLES, tile, type Picture, type Style } from "./patterns";
 import { SHAPES, shapeDepth } from "./shapes";
 import type { Done, Job, Subject } from "./worker";
@@ -124,6 +125,7 @@ function render(draft = false) {
     guides: s.guides,
     draft,
     picture: s.style === "foto" ? photo?.picture : undefined,
+    pictureKey: photo?.url,
   };
   wanted = job.id;
   worker.postMessage(job);
@@ -132,7 +134,21 @@ function render(draft = false) {
 const stage = $("stage");
 const live = $<HTMLCanvasElement>("live");
 const shown = [$<HTMLImageElement>("a"), $<HTMLImageElement>("b")];
-const peek = $<HTMLImageElement>("peek");
+const peek = $<HTMLCanvasElement>("peek");
+// The depth map of the image on the stage, drawn on the peek only when shown.
+let depthOf: { id: number; width: number; height: number; gray: Uint8ClampedArray } | null = null;
+let drawn = 0;
+new MutationObserver(() => {
+  if (!stage.classList.contains("peeking") || !depthOf || drawn === depthOf.id) return;
+  const { width, height, gray } = depthOf;
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < gray.length; i++) {
+    rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = gray[i];
+    rgba[i * 4 + 3] = 255;
+  }
+  toCanvas(rgba, width, height, peek);
+  drawn = depthOf.id;
+}).observe(stage, { attributes: true, attributeFilter: ["class"] });
 let front = 0;
 let png: Blob | null = null;
 // The PNG of the job that was last asked for, once the worker gives it.
@@ -151,15 +167,12 @@ worker.onmessage = async (e: MessageEvent<Done>) => {
   const d = e.data;
   if (d.id !== wanted) return;
   stage.style.setProperty("--r", String(d.width / d.height));
-  if (dragging) {
+  if (d.draft) {
     toCanvas(d.image, d.width, d.height, live);
     stage.classList.add("live");
     return;
   }
-  const canvas = toCanvas(d.image, d.width, d.height);
-  const blob = await new Promise<Blob>((ok) => canvas.toBlob((b) => ok(b!), "image/png"));
-  const depth = await new Promise<Blob>((ok) => toCanvas(d.depth, d.width, d.height).toBlob((b) => ok(b!), "image/png"));
-  if (d.id !== wanted) return;
+  const blob = d.png;
   png = blob;
   pngId = d.id;
   waiting.forEach((ok) => ok(blob));
@@ -170,8 +183,7 @@ worker.onmessage = async (e: MessageEvent<Done>) => {
   await next.decode().catch(() => {});
   if (d.id !== wanted) return;
   if (old) URL.revokeObjectURL(old);
-  if (peek.src) URL.revokeObjectURL(peek.src);
-  peek.src = URL.createObjectURL(depth);
+  depthOf = { id: d.id, width: d.width, height: d.height, gray: d.depth };
   next.classList.add("on");
   shown[front].classList.remove("on");
   front = 1 - front;
@@ -253,7 +265,6 @@ const placeMode = segmented("mode", () => s.mode, (v) => {
 showMode();
 
 // Shapes
-const card = $("card");
 const bang = $("bang");
 const play = (el: HTMLElement, cls: string) => {
   el.classList.remove(cls);
@@ -265,12 +276,17 @@ const play = (el: HTMLElement, cls: string) => {
 const SUITS = ["♠", "♥", "♦", "♣"];
 const throwCard = () => {
   const suit = SUITS[Math.floor(Math.random() * 4)];
+  // Each card is its own element, gone once it has flown out of the stage,
+  // so that a new throw does not take the card still in the air.
+  const card = document.createElement("div");
+  card.className = "card";
   card.textContent = suit;
   const x = 15 + Math.random() * 60;
   const tilt = (Math.random() - 0.5) * 70;
   const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540);
   card.style.cssText = `--suit:${suit === "♥" || suit === "♦" ? "var(--red)" : "#1c1416"};--x:${x}%;--a0:${tilt}deg;--a1:${tilt + spin}deg;--dx:${Math.tan((tilt * Math.PI) / 180) * 60}cqh`;
-  play(card, "fly");
+  card.addEventListener("animationend", () => card.remove());
+  stage.append(card);
 };
 const shapeChips = () =>
   chips("shapes", shapeNames(), () => s.shape, (v) => {
@@ -284,10 +300,37 @@ shapeChips();
 
 // A quarter circle from down to forward and a punch throws a ball of energy:
 // down, right and P on a keyboard, or the same arc drawn on the stage.
-const ball = $("ball");
+// The ball is pixel art on a grid of 64 columns over the stage, drawn only
+// while it flies.
+const fx = $<HTMLCanvasElement>("fx");
+let firing = 0;
 const fire = () => {
-  play(ball, "fly");
+  const W = 64, H = Math.max(24, Math.round(W / (stage.clientWidth / Math.max(stage.clientHeight, 1))));
+  fx.width = W;
+  fx.height = H;
+  const g = fx.getContext("2d")!;
+  const start = performance.now();
+  const sparks: Spark[] = [];
+  const run = ++firing;
   play(stage, "recoil");
+  const frame = (now: number) => {
+    if (run !== firing) return;
+    const t = now - start;
+    g.clearRect(0, 0, W, H);
+    if (t < 220) {
+      // The flash of the throw.
+      g.fillStyle = `rgba(190,230,255,${0.6 * (1 - t / 220)})`;
+      g.fillRect(0, 0, W, H);
+    }
+    shed(t, W, H, sparks);
+    paint(t, W, H, sparks, (x, y, c) => {
+      g.fillStyle = BLUES[c];
+      g.fillRect(x, y, 1, 1);
+    });
+    if (t < 1500) requestAnimationFrame(frame);
+    else g.clearRect(0, 0, W, H);
+  };
+  requestAnimationFrame(frame);
 };
 let arc: string[] = [];
 let arcAt = 0;

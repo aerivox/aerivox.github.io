@@ -23,17 +23,18 @@ export interface Job {
   guides: boolean;
   draft: boolean;
   picture?: Picture;
+  pictureKey?: string; // the same for the same picture
 }
 
-export interface Done {
-  id: number;
-  width: number;
-  height: number;
-  image: Uint8ClampedArray;
-  depth: Uint8ClampedArray;
-}
+// A draft gives its pixels, to draw at once; a full job its PNG, encoded
+// here, and its depth map, one byte a pixel, for the page to draw on demand.
+export type Done =
+  | { id: number; width: number; height: number; draft: true; image: Uint8ClampedArray }
+  | { id: number; width: number; height: number; draft: false; png: Blob; depth: Uint8ClampedArray };
 
 const shapes = new Map<string, DepthMap>();
+// The tile of the last pattern: a change of the depth or the subject keeps it.
+let tiled: { key: string; tile: Uint8Array } | null = null;
 
 function subjectMap(s: Subject, draft: boolean): { map: DepthMap; cover: boolean; fill: number } {
   if (s.kind === "map") return s;
@@ -63,15 +64,20 @@ self.onmessage = (e: MessageEvent<Job>) => {
     const { map, cover, fill } = subjectMap(job.subject, job.draft);
     const depth = fit(map, width, height, cover, fill);
     const period = periodOf(width, height);
-    const t = tile(job.style, PALETTES[job.palette], period, height, job.seed, job.picture);
-    const image = stereogram(depth, width, height, t, { period, mu: job.mu, cross: job.cross, oversample: job.draft ? 1 : 3, guides: !job.draft && job.guides });
-    const gray = new Uint8ClampedArray(width * height * 4);
-    for (let i = 0; i < depth.length; i++) {
-      const v = depth[i] * 255;
-      gray[i * 4] = gray[i * 4 + 1] = gray[i * 4 + 2] = v;
-      gray[i * 4 + 3] = 255;
+    const key = [job.style, job.palette, period, height, job.seed, job.style === "foto" ? job.pictureKey : ""].join(" ");
+    if (tiled?.key !== key) tiled = { key, tile: tile(job.style, PALETTES[job.palette], period, height, job.seed, job.picture) };
+    const image = stereogram(depth, width, height, tiled.tile, { period, mu: job.mu, cross: job.cross, oversample: job.draft ? 1 : 3, guides: !job.draft && job.guides });
+    const post = (self as unknown as Worker).postMessage.bind(self);
+    if (job.draft) {
+      post({ id: job.id, width, height, draft: true, image } satisfies Done, [image.buffer]);
+      return;
     }
-    const done: Done = { id: job.id, width, height, image, depth: gray };
-    (self as unknown as Worker).postMessage(done, [image.buffer, gray.buffer]);
+    const gray = new Uint8ClampedArray(width * height);
+    for (let i = 0; i < depth.length; i++) gray[i] = depth[i] * 255;
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext("2d")!.putImageData(new ImageData(image as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
+    canvas.convertToBlob({ type: "image/png" }).then((png) => {
+      if (job.id === last) post({ id: job.id, width, height, draft: false, png, depth: gray } satisfies Done, [gray.buffer]);
+    });
   }, 0);
 };
