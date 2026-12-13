@@ -260,12 +260,26 @@ const play = (el: HTMLElement, cls: string) => {
   void el.offsetWidth;
   el.classList.add(cls);
 };
+// A playing card of a random suit and rank, thrown up from the bottom edge
+// at a random angle, spinning.
+const SUITS = ["♠", "♥", "♦", "♣"];
+const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const throwCard = () => {
+  const suit = SUITS[Math.floor(Math.random() * 4)];
+  card.querySelector("b")!.innerHTML = `${RANKS[Math.floor(Math.random() * 13)]}<br>${suit}`;
+  card.querySelector("i")!.textContent = suit;
+  const x = 15 + Math.random() * 60;
+  const tilt = (Math.random() - 0.5) * 70;
+  const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540);
+  card.style.cssText = `--suit:${suit === "♥" || suit === "♦" ? "var(--red)" : "#1c1416"};--x:${x}%;--a0:${tilt}deg;--a1:${tilt + spin}deg;--dx:${Math.tan((tilt * Math.PI) / 180) * 60}cqh`;
+  play(card, "fly");
+};
 const shapeChips = () =>
   chips("shapes", shapeNames(), () => s.shape, (v) => {
     s.shape = v;
     s.yaw = SHAPES[v].yaw;
     s.pitch = SHAPES[v].pitch;
-    if (v === "carta") play(card, "fly");
+    if (v === "carta") throwCard();
     render();
   }, (c, v) => gray(c as HTMLCanvasElement, shapeDepth(v, 72, SHAPES[v].yaw, SHAPES[v].pitch), 72));
 shapeChips();
@@ -345,7 +359,11 @@ const drop = () => {
   dragging = false;
   render();
 };
-stage.addEventListener("pointerup", drop);
+stage.addEventListener("pointerup", (e) => {
+  // A tap on the card throws another one.
+  if (dragging && s.shape === "carta" && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) throwCard();
+  drop();
+});
 stage.addEventListener("pointercancel", drop);
 
 // Text and emoji
