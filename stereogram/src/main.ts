@@ -102,13 +102,25 @@ let jobs = 0;
 let wanted = 0;
 let afterFull: (() => void) | null = null;
 
+// The period is the far separation: about a seventh of the width of a
+// portrait image and a ninth of a landscape one. On a computer screen it is
+// at most 3 cm, at 96 CSS pixels to the inch: a ninth of a large monitor is
+// wider than the eyes are apart, and the eyes cannot diverge to it.
+function periodOf(width: number, height: number): number {
+  const share = width / (width > height ? 9 : 7);
+  if (s.size !== "schermo" || phone) return Math.round(share);
+  return Math.round(Math.min(share, ((3 / 2.54) * 96 * width) / screen.width));
+}
+
 function render(draft = false) {
   save();
   const sub = subject();
   if (!sub) return;
   let [width, height] = sizeOf(s.size);
+  let period = periodOf(width, height);
   if (draft) {
     const k = 900 / Math.max(width, height);
+    period = Math.round(period * k);
     width = Math.round(width * k);
     height = Math.round(height * k);
   }
@@ -124,6 +136,7 @@ function render(draft = false) {
     cross: s.cross,
     guides: s.guides,
     draft,
+    period,
     picture: s.style === "foto" ? photo?.picture : undefined,
     pictureKey: photo?.url,
   };
@@ -528,12 +541,10 @@ function loadScript(src: string) {
 
 // The model of Depth Anything V2 Small, quantized to 8 bits
 // (onnx-community/depth-anything-v2-small, onnx/model_quantized.onnx), on
-// ONNX Runtime in WebAssembly. The page serves it as base64 text in two parts,
-// as the host serves no .onnx file. The first load shows the bytes received
-// on the ring while a photo waits for it. The browser keeps the parts in
-// Cache Storage, where it can, so that they download once per device.
-const PARTS = ["model/depth.1.txt", "model/depth.2.txt"];
-const SIZE = 36345068;
+// ONNX Runtime in WebAssembly. The first load shows the bytes received on
+// the ring while a photo waits for it. The browser keeps the model in Cache
+// Storage, where it can, so that it downloads once per device.
+const MODEL = "model/depth.onnx";
 function model() {
   session ??= (async () => {
     const base = new URL(".", location.href).href;
@@ -541,32 +552,31 @@ function model() {
     ort.env.wasm.wasmPaths = base + "ort/";
     ort.env.wasm.numThreads = 1;
     dropZone.classList.add("loading");
-    let got = 0;
     const cache = await caches.open("stereogramma").catch(() => null);
-    const texts = await Promise.all(
-      PARTS.map(async (part) => {
-        let res = await cache?.match(base + part);
-        if (!res) {
-          res = await fetch(base + part);
-          if (res.ok) cache?.put(base + part, res.clone()).catch(() => {});
-        }
-        if (!res.ok || !res.body) throw new Error(String(res.status));
-        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-        let text = "";
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          text += value;
-          got += value.length;
-          ring.style.setProperty("--p", String(Math.min(got / SIZE, 1)));
-        }
-        return text;
-      }),
-    );
+    let res = await cache?.match(base + MODEL);
+    if (!res) {
+      res = await fetch(base + MODEL);
+      if (res.ok) cache?.put(base + MODEL, res.clone()).catch(() => {});
+    }
+    if (!res.ok || !res.body) throw new Error(String(res.status));
+    const size = Number(res.headers.get("content-length")) || 27e6;
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      ring.style.setProperty("--p", String(Math.min(got / size, 1)));
+    }
     dropZone.classList.remove("loading");
-    const binary = atob(texts.join(""));
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const bytes = new Uint8Array(got);
+    let at = 0;
+    for (const c of chunks) {
+      bytes.set(c, at);
+      at += c.length;
+    }
     return ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
   })();
   session.catch(() => (session = null));
@@ -760,34 +770,37 @@ reveal.addEventListener("click", (e) => {
 
 const saveButton = $<HTMLButtonElement>("save");
 const name = () => `stereogramma-${s.mode === "forma" ? s.shape : s.mode === "scritta" ? "scritta" : "foto"}.png`;
-let downloads: any = null;
 const failed = $("failed");
-// In the Claude viewer the page saves through its downloads, or else copies to
-// the clipboard; on its own page it downloads the file.
-const alone = window.top === window;
-if (alone) saveButton.dataset.kind = "save";
+// On a phone the image goes to the share sheet, which saves it to the
+// photos; elsewhere it downloads as a file.
 saveButton.onclick = async () => {
   failed.hidden = true;
   try {
-    if (downloads) await downloads.save({ filename: name(), data: await latest() });
-    else if (alone) {
+    const blob = await latest();
+    const file = new File([blob], name(), { type: "image/png" });
+    // A share that the browser refuses, as after a long wait for the image,
+    // falls back to the download.
+    const shared =
+      phone && navigator.canShare?.({ files: [file] })
+        ? await navigator.share({ files: [file] }).then(
+            () => true,
+            (e: Error) => (e.name === "AbortError" ? null : false),
+          )
+        : false;
+    if (shared === null) return;
+    if (!shared) {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(await latest());
+      a.href = URL.createObjectURL(blob);
       a.download = name();
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    } else await navigator.clipboard.write([new ClipboardItem({ "image/png": latest() })]);
+    }
     play(saveButton, "done");
   } catch {
     failed.hidden = false;
   }
 };
 saveButton.addEventListener("animationend", () => saveButton.classList.remove("done"));
-if (!alone)
-  (window as any).claude?.use?.("downloads").then((d: any) => {
-    downloads = d;
-    saveButton.dataset.kind = d ? "save" : "copy";
-  });
 
 if (s.mode === "scritta") makeText();
 else render();

@@ -22,6 +22,8 @@ export interface Job {
   cross: boolean;
   guides: boolean;
   draft: boolean;
+  // The far separation, in pixels.
+  period: number;
   picture?: Picture;
   pictureKey?: string; // the same for the same picture
 }
@@ -49,10 +51,6 @@ function subjectMap(s: Subject, draft: boolean): { map: DepthMap; cover: boolean
   return { map, cover: false, fill: 0.86 };
 }
 
-// The period is the far separation: about a seventh of the width of a
-// portrait image and a ninth of a landscape one.
-const periodOf = (width: number, height: number) => Math.round(width / (width > height ? 9 : 7));
-
 let last = 0;
 self.onmessage = (e: MessageEvent<Job>) => {
   const job = e.data;
@@ -63,7 +61,7 @@ self.onmessage = (e: MessageEvent<Job>) => {
     const { width, height } = job;
     const { map, cover, fill } = subjectMap(job.subject, job.draft);
     const depth = fit(map, width, height, cover, fill);
-    const period = periodOf(width, height);
+    const period = job.period;
     const key = [job.style, job.palette, period, height, job.seed, job.style === "foto" ? job.pictureKey : ""].join(" ");
     if (tiled?.key !== key) tiled = { key, tile: tile(job.style, PALETTES[job.palette], period, height, job.seed, job.picture) };
     const image = stereogram(depth, width, height, tiled.tile, { period, mu: job.mu, cross: job.cross, oversample: job.draft ? 1 : 3, guides: !job.draft && job.guides });

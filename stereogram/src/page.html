@@ -89,8 +89,6 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
 .dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dock [aria-pressed=true]{color:var(--red)}
 #save{width:auto;height:46px;margin-left:6px;padding:0 18px 0 14px;gap:6px;grid-auto-flow:column;border-radius:999px;background:var(--red);color:#fff;font-weight:600}
-#save .s,#save[data-kind=save] .c{display:none}
-#save[data-kind=save] .s{display:inline}
 #save .ok{display:none}
 #save.done .ok{display:block}#save.done .go{display:none}
 #save.done{animation:nod .5s var(--spring)}
@@ -123,7 +121,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
       <button id="dice" title="Nuovo motivo" aria-label="Nuovo motivo"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r=".6" fill="currentColor"/><circle cx="15" cy="15" r=".6" fill="currentColor"/><circle cx="15" cy="9" r=".6" fill="currentColor"/><circle cx="9" cy="15" r=".6" fill="currentColor"/></svg></button>
       <button id="guides" title="Punti guida" aria-label="Punti guida"><svg viewBox="0 0 24 24"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/></svg></button>
       <button id="reveal" title="Mostra la figura" aria-label="Mostra la figura" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button id="save" data-kind="copy"><svg class="go" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg><span class="s">Salva</span><span class="c">Copia</span></button>
+      <button id="save"><svg class="go" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg><span>Salva</span></button>
     </div>
   </div>
   <aside>
