@@ -1,0 +1,21 @@
+#!/usr/bin/env bun
+// Writes index.html: the page of src/page.html with the bundle of src/main.ts,
+// which carries the bundle of src/worker.ts as the source of its worker.
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const dir = import.meta.dir;
+const bundle = async (entry: string, define: Record<string, string> = {}) => {
+  const out = await Bun.build({ entrypoints: [join(dir, "src", entry)], target: "browser", format: "iife", minify: true, define });
+  if (!out.success) {
+    for (const log of out.logs) console.error(log);
+    process.exit(1);
+  }
+  return out.outputs[0].text();
+};
+
+const worker = await bundle("worker.ts");
+const main = await bundle("main.ts", { WORKER: JSON.stringify(worker) });
+const page = readFileSync(join(dir, "src/page.html"), "utf8");
+writeFileSync(join(dir, "index.html"), page.replace("/*MAIN*/", () => main.replaceAll("</script", "<\\/script")));
