@@ -332,13 +332,17 @@ const fire = () => {
   };
   requestAnimationFrame(frame);
 };
+// The timing is that of the arcade game at 60 frames a second: each input
+// within 15 frames of the one before, the punch within 10 frames of forward.
+const FRAME = 1000 / 60;
 let arc: string[] = [];
 let arcAt = 0;
 document.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
-  if (performance.now() - arcAt > 700) arc = [];
-  if (!arc.length) arcAt = performance.now();
-  arc.push(e.key.toLowerCase());
+  const key = e.key.toLowerCase();
+  if (performance.now() - arcAt > (key === "p" ? 10 : 15) * FRAME) arc = [];
+  arcAt = performance.now();
+  arc.push(key);
   const n = arc.length;
   if (n >= 3 && arc[n - 1] === "p" && arc[n - 2] === "arrowright" && arc.slice(0, n - 2).includes("arrowdown")) {
     arc = [];
@@ -350,12 +354,12 @@ stage.addEventListener("pointerdown", (e) => (path = [[e.clientX, e.clientY, e.t
 stage.addEventListener("pointermove", (e) => path.length && path.push([e.clientX, e.clientY, e.timeStamp]));
 stage.addEventListener("pointerup", () => {
   // The arc goes down to its corner, the point furthest down and back, then
-  // forward, within 1.2 s: down more than across before the corner, and
+  // forward, within 30 frames: down more than across before the corner, and
   // across more than up or down after it. A shape turned by the arc turns
   // back.
   const p = path;
   path = [];
-  if (p.length < 4 || p[p.length - 1][2] - p[0][2] > 1200) return;
+  if (p.length < 4 || p[p.length - 1][2] - p[0][2] > 30 * FRAME) return;
   const low = p.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m));
   const [a, c] = [p[0], p[p.length - 1]];
   const span = Math.max(stage.clientWidth, 1) * 0.06;

@@ -13,11 +13,11 @@ export interface Spark {
   life: number;
 }
 
-// t is the time since the throw, in ms: a charge of 160 ms at the left edge,
+// t is the time since the throw, in ms: a charge of 13 frames at the left edge,
 // then a flight of 1100 ms at a steady speed that ends past the right edge.
 export function ballAt(t: number, w: number): { x: number; scale: number } {
-  const charge = Math.min(t / 160, 1);
-  const fly = Math.min(Math.max(0, (t - 160) / 1100), 1);
+  const charge = Math.min(t / 217, 1);
+  const fly = Math.min(Math.max(0, (t - 217) / 1100), 1);
   return { x: 9 + (w + 50) * fly, scale: charge * (1 + 0.08 * Math.sin(t / 28)) };
 }
 
@@ -57,7 +57,7 @@ export function paint(t: number, w: number, h: number, sparks: Spark[], put: (x:
 // fade.
 export function shed(t: number, w: number, h: number, sparks: Spark[]) {
   const { x, scale } = ballAt(t, w);
-  if (t > 160 && scale > 0.5)
+  if (t > 217 && scale > 0.5)
     for (let i = 0; i < 4; i++) sparks.push({ x: x - 4 - Math.random() * 10, y: h * 0.55 + (Math.random() - 0.5) * 12, vx: -0.2 - Math.random() * 0.6, vy: (Math.random() - 0.5) * 0.6, life: 1 });
   for (const p of sparks) {
     p.x += p.vx;
