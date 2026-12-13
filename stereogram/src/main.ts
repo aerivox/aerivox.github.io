@@ -270,6 +270,42 @@ const shapeChips = () =>
   }, (c, v) => gray(c as HTMLCanvasElement, shapeDepth(v, 72, SHAPES[v].yaw, SHAPES[v].pitch), 72));
 shapeChips();
 
+// A quarter circle from down to forward and a punch throws a ball of energy:
+// down, right and P on a keyboard, or the same arc drawn on the stage.
+const ball = $("ball");
+const fire = () => {
+  play(ball, "fly");
+  play(stage, "recoil");
+};
+let arc: string[] = [];
+let arcAt = 0;
+document.addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+  if (performance.now() - arcAt > 700) arc = [];
+  if (!arc.length) arcAt = performance.now();
+  arc.push(e.key.toLowerCase());
+  const n = arc.length;
+  if (n >= 3 && arc[n - 1] === "p" && arc[n - 2] === "arrowright" && arc.slice(0, n - 2).includes("arrowdown")) {
+    arc = [];
+    fire();
+  }
+});
+let path: [number, number, number][] = [];
+stage.addEventListener("pointerdown", (e) => (path = [[e.clientX, e.clientY, e.timeStamp]]));
+stage.addEventListener("pointermove", (e) => path.length && path.push([e.clientX, e.clientY, e.timeStamp]));
+stage.addEventListener("pointerup", () => {
+  // The arc goes down first, then turns forward, within 700 ms: its first
+  // third moves mostly down and its last third mostly right.
+  const p = path;
+  path = [];
+  if (p.length < 6 || p[p.length - 1][2] - p[0][2] > 700) return;
+  const k = Math.floor(p.length / 3);
+  const [a, b, c] = [p[0], p[k], p[p.length - 1]];
+  const d = p[p.length - 1 - k];
+  const span = Math.max(stage.clientWidth, 1) * 0.08;
+  if (b[1] - a[1] > span && Math.abs(b[0] - a[0]) < b[1] - a[1] && c[0] - d[0] > span && Math.abs(c[1] - d[1]) < c[0] - d[0]) fire();
+});
+
 // Up up down down left right left right B A.
 const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 let typed = 0;
