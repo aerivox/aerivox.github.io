@@ -85,7 +85,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
 /* The dock floats over the bottom of the screen on a phone, and under the
    image beside the panel on a wide screen. */
-.dock{position:fixed;z-index:3;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:2px;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 0 0 1px var(--line),0 12px 32px -12px #0006}
+.dock{position:fixed;z-index:3;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:2px;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 0 0 1px var(--line)}
 .dock button{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:var(--sub);transition:transform .35s var(--spring),color .2s,background .2s}
 .dock button:active{transform:scale(.88)}
 .dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
