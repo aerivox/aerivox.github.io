@@ -70,8 +70,29 @@ const EARS: Polygon = [[-0.56, 0.36], [-0.44, 0.96], [-0.06, 0.5]];
 const BULL: Polygon = [[-0.42, 0.38], [0.42, 0.38], [0.52, 0.02], [0.4, -0.52], [0.32, -0.8], [-0.32, -0.8], [-0.4, -0.52], [-0.52, 0.02]];
 const HORN: Polygon = [[-0.36, 0.3], [-0.68, 0.3], [-0.9, 0.48], [-0.99, 0.86], [-0.86, 0.66], [-0.66, 0.5], [-0.38, 0.5]];
 const EAR: Polygon = [[-0.48, 0.22], [-0.86, 0.14], [-0.82, 0.04], [-0.48, 0.02]];
-// An arrow up, on the face of the coin.
-const ARROW: Polygon = [[0, 0.52], [0.36, 0.1], [0.14, 0.1], [0.14, -0.48], [-0.14, -0.48], [-0.14, 0.1], [-0.36, 0.1]];
+// The bitcoin sign on the face of the coin, 2D, tilted 14 degrees as in its
+// logo: a B of a stem, three bars and two bowls, with two strokes through its
+// top and its bottom.
+const box2 = (x: number, y: number, cx: number, cy: number, hx: number, hy: number) => {
+  const qx = Math.abs(x - cx) - hx, qy = Math.abs(y - cy) - hy;
+  return len2(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
+};
+const bowl = (x: number, y: number, cx: number, cy: number, r: number, t: number) => Math.max(Math.abs(len2(x - cx, y - cy) - r) - t / 2, cx - x);
+function bitcoin(x: number, y: number): number {
+  const a = (14 * Math.PI) / 180;
+  [x, y] = [x * Math.cos(a) - y * Math.sin(a) + 0.04, x * Math.sin(a) + y * Math.cos(a)];
+  return Math.min(
+    box2(x, y, -0.21, 0, 0.065, 0.425),
+    box2(x, y, -0.12, 0.355, 0.12, 0.065),
+    box2(x, y, -0.11, 0.01, 0.13, 0.065),
+    box2(x, y, -0.1, -0.36, 0.12, 0.065),
+    bowl(x, y, 0, 0.21, 0.145, 0.13),
+    bowl(x, y, 0.02, -0.18, 0.18, 0.13),
+    box2(x, y, -0.17, 0, 0.032, 0.54),
+    box2(x, y, -0.04, 0.48, 0.032, 0.07),
+    box2(x, y, -0.04, -0.48, 0.032, 0.07),
+  );
+}
 
 export const SHAPES: Record<string, { sdf: Sdf; yaw: number; pitch: number }> = {
   sfera: { sdf: (x, y, z) => len2(len2(x, y), z) - 0.92, yaw: 0, pitch: 0 },
@@ -150,7 +171,7 @@ export const SHAPES: Record<string, { sdf: Sdf; yaw: number; pitch: number }> = 
       const disc = len2(Math.max(r - 0.86, 0), Math.max(Math.abs(z) - 0.08, 0)) - 0.04;
       const rim = len2(r - 0.82, z - 0.1) - 0.05;
       const ridges = r > 0.86 ? 0.006 * Math.cos(Math.atan2(y, x) * 90) : 0;
-      return Math.min(disc + ridges, rim, cushion(polygon(x, y, ARROW), z - 0.12, 0.03, 0.06));
+      return Math.min(disc + ridges, rim, cushion(bitcoin(x, y), z - 0.14, 0.06, 0.05));
     },
     yaw: -0.3,
     pitch: 0.25,
