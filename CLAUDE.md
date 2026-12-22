@@ -8,6 +8,8 @@ Write the text of vigil and stereogram in Italian. Write the text of the other p
 
 stereogram is built from `stereogram/src/` by `stereogram/build`, which writes `stereogram/index.html`.
 
+Commit on main and push main, also in a cloud session: `git push origin HEAD:main`.
+
 ## Auto mode
 
 - When auto mode blocks an action and another correct way gives the same result, use that way.
